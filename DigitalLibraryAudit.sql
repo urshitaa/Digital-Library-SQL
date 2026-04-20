@@ -1,6 +1,8 @@
 -- Digital Library Audit
 -- Local community college book loan tracking and penalty reporting
-
+create database virtusa;
+use virtusa; 
+-- 1) Create Tables
 CREATE TABLE Book (
     id INT PRIMARY KEY,
     title VARCHAR(200) NOT NULL,
@@ -24,7 +26,7 @@ CREATE TABLE IssuedBooks (
     FOREIGN KEY (student_id) REFERENCES Student(id)
 );
 
--- Sample data
+-- 2) Insert Sample Data
 INSERT INTO Book (id, title, author, category) VALUES
 (1, 'The Silent Spring', 'Rachel Carson', 'Science'),
 (2, 'World History', 'Howard Zinn', 'History'),
@@ -46,21 +48,21 @@ INSERT INTO IssuedBooks (id, book_id, student_id, issue_date, return_date) VALUE
 (1004, 4, 104, '2026-03-01', NULL),
 (1005, 5, 105, '2026-02-15', '2026-03-01');
 
--- 2) Overdue logic: students who have a book issued more than 14 days ago and not returned
+-- 3) Overdue Books (More than 14 days, not returned)
 SELECT
     s.id AS student_id,
     s.name,
     b.id AS book_id,
     b.title,
     l.issue_date,
-    DATEDIFF(day, l.issue_date, CAST(GETDATE() AS date)) AS days_out
+    DATEDIFF(CURDATE(), l.issue_date) AS days_out
 FROM IssuedBooks l
 JOIN Student s ON l.student_id = s.id
 JOIN Book b ON l.book_id = b.id
 WHERE l.return_date IS NULL
-  AND l.issue_date < DATEADD(day, -14, CAST(GETDATE() AS date));
+  AND l.issue_date < DATE_SUB(CURDATE(), INTERVAL 14 DAY);
 
--- 3) Popularity index: most borrowed categories
+-- 4) Popular Categories (Most borrowed)
 SELECT
     b.category,
     COUNT(*) AS borrow_count
@@ -69,10 +71,11 @@ JOIN Book b ON l.book_id = b.id
 GROUP BY b.category
 ORDER BY borrow_count DESC;
 
--- 4) Data cleanup: remove students with no loans in the last 3 years
+-- 5) Cleanup: Remove students with no loans in last 3 years
+SET SQL_SAFE_UPDATES = 0;
 DELETE FROM Student
 WHERE id NOT IN (
     SELECT DISTINCT student_id
     FROM IssuedBooks
-    WHERE issue_date >= DATEADD(year, -3, CAST(GETDATE() AS date))
+    WHERE issue_date >= DATE_SUB(CURDATE(), INTERVAL 3 YEAR)
 );
